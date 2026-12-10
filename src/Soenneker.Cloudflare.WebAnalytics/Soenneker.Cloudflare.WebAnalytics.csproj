@@ -46,6 +46,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Soenneker.Cloudflare.Utils.Client" Version="11.0.1213" />
+        <PackageReference Include="Soenneker.Cloudflare.Utils.Client" Version="11.0.1214" />
     </ItemGroup>
 </Project>
