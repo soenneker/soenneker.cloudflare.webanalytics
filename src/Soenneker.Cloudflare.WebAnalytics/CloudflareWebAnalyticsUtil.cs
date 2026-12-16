@@ -1,9 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Soenneker.Cloudflare.OpenApiClient;
 using Soenneker.Cloudflare.OpenApiClient.Models;
+using Soenneker.Cloudflare.OpenApiClient.Zones.Item.Settings;
 using Soenneker.Cloudflare.WebAnalytics.Abstract;
 using Soenneker.Cloudflare.Utils.Client.Abstract;
 using Soenneker.Extensions.ValueTask;
@@ -26,7 +27,7 @@ public sealed class CloudflareWebAnalyticsUtil : ICloudflareWebAnalyticsUtil
     public async ValueTask EnableRum(string zoneId, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Enabling RUM for zone {ZoneId}", zoneId);
-        CloudflareOpenApiClient client = await _client.Get(cancellationToken).NoSync();
+        SettingsRequestBuilder requests = await GetSettingsBuilder(zoneId, cancellationToken).NoSync();
         try
         {
             var requestBody = new ZonesZoneSettingsSingleRequest
@@ -37,7 +38,7 @@ public sealed class CloudflareWebAnalyticsUtil : ICloudflareWebAnalyticsUtil
                 }
             };
 
-            await client.Zones[zoneId].Settings["rum"].PatchAsync(requestBody, cancellationToken: cancellationToken).NoSync();
+            await requests["rum"].PatchAsync(requestBody, cancellationToken: cancellationToken).NoSync();
             _logger.LogInformation("Successfully enabled RUM for zone {ZoneId}", zoneId);
         }
         catch (Exception ex)
@@ -50,7 +51,7 @@ public sealed class CloudflareWebAnalyticsUtil : ICloudflareWebAnalyticsUtil
     public async ValueTask DisableRum(string zoneId, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Disabling RUM for zone {ZoneId}", zoneId);
-        CloudflareOpenApiClient client = await _client.Get(cancellationToken).NoSync();
+        SettingsRequestBuilder requests = await GetSettingsBuilder(zoneId, cancellationToken).NoSync();
         try
         {
             var requestBody = new ZonesZoneSettingsSingleRequest
@@ -61,7 +62,7 @@ public sealed class CloudflareWebAnalyticsUtil : ICloudflareWebAnalyticsUtil
                 }
             };
 
-            await client.Zones[zoneId].Settings["rum"].PatchAsync(requestBody, cancellationToken: cancellationToken).NoSync();
+            await requests["rum"].PatchAsync(requestBody, cancellationToken: cancellationToken).NoSync();
             _logger.LogInformation("Successfully disabled RUM for zone {ZoneId}", zoneId);
         }
         catch (Exception ex)
@@ -69,5 +70,13 @@ public sealed class CloudflareWebAnalyticsUtil : ICloudflareWebAnalyticsUtil
             _logger.LogError(ex, "Failed to disable RUM for zone {ZoneId}", zoneId);
             throw;
         }
+    }
+
+    private async ValueTask<SettingsRequestBuilder> GetSettingsBuilder(string zoneId, CancellationToken cancellationToken)
+    {
+        // Cloudflare deprecated bulk settings access. Keep using the individual setting endpoints.
+        var adapter = await _client.GetRequestAdapter(cancellationToken).NoSync();
+        string baseUrl = adapter.BaseUrl ?? throw new InvalidOperationException("The Cloudflare request adapter has no base URL.");
+        return new SettingsRequestBuilder(new Dictionary<string, object> { ["baseurl"] = baseUrl, ["zoneId"] = zoneId }, adapter);
     }
 }
